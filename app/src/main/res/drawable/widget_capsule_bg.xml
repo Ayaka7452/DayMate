@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 胶囊新样式卡片背景（亮色）：半透明灰胶囊，适配各种壁纸 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#D9D6D3" />
+    <corners android:radius="60dp" />
+</shape>

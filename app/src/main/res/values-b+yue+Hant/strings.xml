@@ -581,6 +581,9 @@
     <string name="widget_config_multi_limit">呢個尺寸最多顯示到 %1$d 個事件。</string>
     <string name="widget_config_clear">清空選擇</string>
     <string name="widget_config_opacity">卡片透明度</string>
+    <string name="widget_config_style">卡片樣式</string>
+    <string name="widget_style_classic">經典卡片</string>
+    <string name="widget_style_capsule">膠囊</string>
     <string name="widget_config_footer">以上設定只對呢個小工具有效。長按桌面嘅小工具可以再開呢頁（Android 12 或以上）。</string>
     <string name="widget_remaining">仲有</string>
     <string name="widget_passed">過咗</string>

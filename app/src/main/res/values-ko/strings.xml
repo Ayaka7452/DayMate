@@ -581,6 +581,9 @@
     <string name="widget_config_multi_limit">이 크기에서는 최대 %1$d개까지 표시할 수 있습니다.</string>
     <string name="widget_config_clear">선택 해제</string>
     <string name="widget_config_opacity">카드 불투명도</string>
+    <string name="widget_config_style">카드 스타일</string>
+    <string name="widget_style_classic">클래식 카드</string>
+    <string name="widget_style_capsule">캡슐</string>
     <string name="widget_config_footer">이 설정은 현재 위젯에만 적용됩니다. 홈 화면에서 길게 눌러 다시 열 수 있습니다 (Android 12 이상).</string>
     <string name="widget_remaining">남음</string>
     <string name="widget_passed">지남</string>

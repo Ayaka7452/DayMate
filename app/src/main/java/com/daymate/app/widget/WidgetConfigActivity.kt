@@ -23,6 +23,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -162,6 +163,7 @@ private fun WidgetConfigScreen(
         mutableStateOf(WidgetPrefs.pruneSelectedOrderFor(ctx, appWidgetId, aliveIds))
     }
     var opacity by remember { mutableStateOf(WidgetPrefs.opacityFor(ctx, appWidgetId).toFloat()) }
+    var style by remember { mutableStateOf(WidgetPrefs.styleFor(ctx, appWidgetId)) }
     // 勾选上限按该组件当前尺寸算（与渲染层同口径），槽位硬上限 4
     val limit = remember { minOf(MULTI_LIMIT, WidgetRenderer.listSlotCount(ctx, appWidgetId)) }
 
@@ -187,6 +189,7 @@ private fun WidgetConfigScreen(
                     // 配置只写入该组件实例，与其他小组件互不影响；空列表 = 自动显示最近的一个
                     WidgetPrefs.setSelectedOrderFor(ctx, appWidgetId, checkedOrder)
                     WidgetPrefs.setOpacityFor(ctx, appWidgetId, opacity.toInt())
+                    WidgetPrefs.setStyleFor(ctx, appWidgetId, style)
                     onConfirm(appWidgetId)
                 }) {
                     Text(Tr.s(R.string.common_done))
@@ -278,6 +281,22 @@ private fun WidgetConfigScreen(
                     "${opacity.toInt()}%",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(start = 8.dp)
+                )
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+            Text(Tr.s(R.string.widget_config_style), style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = style == WidgetPrefs.STYLE_CLASSIC,
+                    onClick = { style = WidgetPrefs.STYLE_CLASSIC },
+                    label = { Text(Tr.s(R.string.widget_style_classic)) }
+                )
+                FilterChip(
+                    selected = style == WidgetPrefs.STYLE_CAPSULE,
+                    onClick = { style = WidgetPrefs.STYLE_CAPSULE },
+                    label = { Text(Tr.s(R.string.widget_style_capsule)) }
                 )
             }
 

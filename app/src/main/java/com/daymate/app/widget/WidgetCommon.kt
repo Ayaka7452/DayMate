@@ -35,8 +35,12 @@ object WidgetPrefs {
     private const val KEY_OPACITY = "card_opacity" // 旧全局键，仅迁移用
     private const val KEY_DEFAULT_EVENT = "default_event_id" // 旧全局键，仅迁移用
     private const val PREFIX_WIDGET_OPACITY = "opacity_for_widget_"
+    private const val PREFIX_WIDGET_STYLE = "style_for_widget_"
     private const val PREFIX_WIDGET_SELECTED = "selected_for_widget_" // 旧无序 StringSet，仅迁移用
     private const val PREFIX_WIDGET_SELECTED_ORDER = "selected_order_for_widget_"
+
+    const val STYLE_CLASSIC = "classic"
+    const val STYLE_CAPSULE = "capsule"
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -49,6 +53,19 @@ object WidgetPrefs {
 
     fun setOpacityFor(ctx: Context, appWidgetId: Int, value: Int) {
         prefs(ctx).edit().putInt(PREFIX_WIDGET_OPACITY + appWidgetId, value.coerceIn(5, 100)).apply()
+    }
+
+    /**
+     * 卡片样式：classic=经典卡片（默认，老组件升级后不变），capsule=胶囊新样式。
+     * 按组件实例隔离，配置页切换。
+     */
+    fun styleFor(ctx: Context, appWidgetId: Int): String =
+        prefs(ctx).getString(PREFIX_WIDGET_STYLE + appWidgetId, STYLE_CLASSIC) ?: STYLE_CLASSIC
+
+    fun setStyleFor(ctx: Context, appWidgetId: Int, style: String) {
+        prefs(ctx).edit()
+            .putString(PREFIX_WIDGET_STYLE + appWidgetId, if (style == STYLE_CAPSULE) STYLE_CAPSULE else STYLE_CLASSIC)
+            .apply()
     }
 
     /**
@@ -120,6 +137,7 @@ object WidgetPrefs {
     fun clearWidget(ctx: Context, appWidgetId: Int) {
         prefs(ctx).edit()
             .remove(PREFIX_WIDGET_OPACITY + appWidgetId)
+            .remove(PREFIX_WIDGET_STYLE + appWidgetId)
             .remove(PREFIX_WIDGET_SELECTED + appWidgetId)
             .remove(PREFIX_WIDGET_SELECTED_ORDER + appWidgetId)
             .remove("event_for_widget_" + appWidgetId)
@@ -259,6 +277,10 @@ object WidgetRenderer {
         // 顺带回写净化磁盘；单/多事件形态判断均基于干净列表。
         val aliveIds = events.map { it.id }.toSet()
         val selected = WidgetPrefs.pruneSelectedOrderFor(context, appWidgetId, aliveIds)
+        // 胶囊新样式：圆环 + 右侧事件列表（三种尺寸共用同一布局，按实例开关切换）
+        if (WidgetPrefs.styleFor(context, appWidgetId) == WidgetPrefs.STYLE_CAPSULE) {
+            return buildCapsuleViews(context, container, appWidgetId, events, festival, selected)
+        }
         if (selected.size >= 2) {
             return buildListViews(context, container, appWidgetId, events, festival, selected)
         }
@@ -390,6 +412,25 @@ object WidgetRenderer {
         R.id.list_row_2_divider, R.id.list_row_3_divider
     )
 
+    /** 胶囊样式：每行至少 16dp（比经典列表紧凑），槽位上限同为 4。 */
+    private const val CAPSULE_MIN_ROW_DP = 16
+    private const val CAPSULE_CARD_PADDING_DP = 16
+    private val capsuleSlotRoots = intArrayOf(
+        R.id.capsule_row_0, R.id.capsule_row_1, R.id.capsule_row_2, R.id.capsule_row_3
+    )
+    private val capsuleSlotDots = intArrayOf(
+        R.id.capsule_row_0_dot, R.id.capsule_row_1_dot,
+        R.id.capsule_row_2_dot, R.id.capsule_row_3_dot
+    )
+    private val capsuleSlotTitles = intArrayOf(
+        R.id.capsule_row_0_title, R.id.capsule_row_1_title,
+        R.id.capsule_row_2_title, R.id.capsule_row_3_title
+    )
+    private val capsuleSlotDays = intArrayOf(
+        R.id.capsule_row_0_days, R.id.capsule_row_1_days,
+        R.id.capsule_row_2_days, R.id.capsule_row_3_days
+    )
+
     /**
      * 多事件列表视图（槽位式，三种尺寸共用同一布局，高度由 widget 实际尺寸决定）：
      *  - 行数 = min(勾选数, 槽位上限 4, 高度能容纳的行数)，每行 weight=1 平均分割；
@@ -464,6 +505,108 @@ object WidgetRenderer {
         }
         applyFestivalBadge(views, festival)
         return views
+    }
+
+    /**
+     * 胶囊新样式：左侧圆环（中心放首个事件天数）+ 右侧事件列表（色点 + 标题 + 倒计时）。
+     * 与经典多事件列表共用「勾选顺序 / 自动最近 / 假期口径」，仅布局不同。
+     */
+    private suspend fun buildCapsuleViews(
+        context: Context,
+        container: AppContainer,
+        appWidgetId: Int,
+        events: List<EventEntity>,
+        festival: com.ayaka7452.daymate.data.festival.FestivalDay?,
+        selectedOrder: List<Long>
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_capsule)
+        val dark = isDarkTheme(context)
+        views.setInt(
+            R.id.widget_card, "setBackgroundResource",
+            if (dark) R.drawable.widget_capsule_bg_dark else R.drawable.widget_capsule_bg
+        )
+        views.setFloat(R.id.widget_card, "setAlpha", WidgetPrefs.opacityFor(context, appWidgetId) / 100f)
+        val titleColor = if (dark) 0xFFE6E1E5.toInt() else 0xFF1C1B1F.toInt()
+        val subColor = if (dark) 0xFF9B9498.toInt() else 0xFF7A7570.toInt()
+        val accentColor = if (dark) 0xFF5AA9F0.toInt() else 0xFF1E78D0.toInt()
+        views.setTextColor(R.id.widget_empty, subColor)
+        views.setTextColor(R.id.capsule_ring_number, titleColor)
+        for (i in 0 until MAX_LIST_SLOTS) {
+            views.setTextColor(capsuleSlotTitles[i], titleColor)
+            views.setTextColor(capsuleSlotDays[i], accentColor)
+        }
+
+        val today = LocalDate.now()
+        val todayEpoch = today.toEpochDay()
+        val order = selectedOrder.withIndex().associate { (idx, id) -> id to idx }
+        val sorted = events.filter { it.id in order.keys }.sortedBy { order[it.id] ?: Int.MAX_VALUE }
+        // 未勾选时自动显示最近的一个（与经典样式口径一致）
+        val candidates = if (sorted.isNotEmpty()) sorted else listOfNotNull(pickLatest(events))
+        val shown = candidates.take(minOf(MAX_LIST_SLOTS, capsuleSlotCount(context, appWidgetId)))
+
+        if (shown.isEmpty()) {
+            views.setViewVisibility(R.id.widget_empty, android.view.View.VISIBLE)
+            for (i in 0 until MAX_LIST_SLOTS) views.setViewVisibility(capsuleSlotRoots[i], android.view.View.GONE)
+            views.setTextViewText(R.id.capsule_ring_number, "")
+            views.setOnClickPendingIntent(R.id.widget_root, openEventPendingIntent(context, null))
+            applyFestivalBadge(views, festival)
+            return views
+        }
+        views.setViewVisibility(R.id.widget_empty, android.view.View.GONE)
+
+        // 圆环中心：首个事件的倒计时数字（假期段内用假期序号，「今天」显示 0）
+        val first = shown[0]
+        val firstDiff = (first.targetDateEpochDay - todayEpoch).toInt()
+        val firstHolidayN = first.linkedFestival?.takeIf { it.isNotBlank() }
+            ?.let { runCatching { container.festivalRepository.holidayDayIndexOf(it, today) }.getOrNull() }
+        views.setTextViewText(
+            R.id.capsule_ring_number,
+            when {
+                firstHolidayN != null -> firstHolidayN.toString()
+                firstDiff == 0 -> "0"
+                firstDiff > 0 -> firstDiff.toString()
+                else -> (-firstDiff).toString()
+            }
+        )
+
+        shown.forEachIndexed { i, e ->
+            val diff = (e.targetDateEpochDay - todayEpoch).toInt()
+            val holidayN = e.linkedFestival?.takeIf { it.isNotBlank() }
+                ?.let { runCatching { container.festivalRepository.holidayDayIndexOf(it, today) }.getOrNull() }
+            views.setViewVisibility(capsuleSlotRoots[i], android.view.View.VISIBLE)
+            views.setTextViewText(capsuleSlotTitles[i], e.title)
+            views.setTextViewText(
+                capsuleSlotDays[i],
+                when {
+                    holidayN != null -> Tr.s(R.string.unit_holiday_day_n, holidayN)
+                    diff == 0 -> Tr.s(R.string.detail_today)
+                    diff > 0 -> Tr.s(R.string.unit_days_future, diff)
+                    else -> Tr.s(R.string.unit_days_past, -diff)
+                }
+            )
+            views.setTextColor(capsuleSlotDays[i], if (diff < 0) titleColor else accentColor)
+            // 色点按事件自身颜色着色（未设色回退到强调色）
+            views.setInt(capsuleSlotDots[i], "setColorFilter", e.color ?: accentColor)
+            views.setOnClickPendingIntent(capsuleSlotRoots[i], openEventPendingIntent(context, e.id))
+        }
+        for (i in shown.size until MAX_LIST_SLOTS) {
+            views.setViewVisibility(capsuleSlotRoots[i], android.view.View.GONE)
+        }
+        views.setOnClickPendingIntent(R.id.widget_root, openEventPendingIntent(context, first.id))
+        applyFestivalBadge(views, festival)
+        return views
+    }
+
+    /** 胶囊样式高度能容纳的行数：每行至少 16dp，上限同 MAX_LIST_SLOTS。 */
+    private fun capsuleSlotCount(context: Context, appWidgetId: Int): Int {
+        val manager = AppWidgetManager.getInstance(context)
+        val heightDp = manager.getAppWidgetOptions(appWidgetId)
+            .getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            .takeIf { it > 0 }
+            ?: manager.getAppWidgetInfo(appWidgetId)?.minHeight
+            ?: 0
+        if (heightDp <= 0) return MAX_LIST_SLOTS
+        return ((heightDp - CAPSULE_CARD_PADDING_DP) / CAPSULE_MIN_ROW_DP).coerceIn(1, MAX_LIST_SLOTS)
     }
 
     /**
