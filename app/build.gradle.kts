@@ -26,8 +26,8 @@ android {
         applicationId = "com.ayaka7452.daymate"
         minSdk = 26
         targetSdk = 34
-        versionCode = 219
-        versionName = "1.27.8"
+        versionCode = 220
+        versionName = "1.27.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
